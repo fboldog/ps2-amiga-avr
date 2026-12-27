@@ -21,7 +21,7 @@ jobs:
         shell: bash
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed gcc make git grep avr-gcc avr-binutils avr-libc libelf
+        run: pacman -Syu --noconfirm --needed gcc make git grep avr-gcc avr-binutils avr-libc libelf pkgconf which
 
       - uses: actions/checkout@v7
 

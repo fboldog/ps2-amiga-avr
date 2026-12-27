@@ -172,7 +172,10 @@ static void boot(void)
 {
     static elf_firmware_t f;
     memset(&f, 0, sizeof f);
-    if (elf_read_firmware(elf, &f)) exit(2);
+    if (elf_read_firmware(elf, &f)) {
+        fprintf(stderr, "cannot load %s (was simavr built with libelf?)\n", elf);
+        exit(2);
+    }
     avr = avr_make_mcu_by_name("atmega88");
     avr_init(avr);
     f.frequency = 8000000;
