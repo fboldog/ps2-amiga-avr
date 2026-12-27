@@ -1,0 +1,49 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SIMAVR_COMMIT: 56ceb63de7a9529f24eddd3f5114c6a38fb3a1ae
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Arch has a current avr-gcc, the version the firmware was developed with.
+    container: archlinux:latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed gcc make git grep avr-gcc avr-binutils avr-libc libelf
+
+      - uses: actions/checkout@v7
+
+      - name: Build firmware
+        run: |
+          avr-gcc --version | head -1
+          make
+
+      - name: Test key logic
+        run: make test
+
+      - name: Build simavr
+        run: |
+          git clone -q https://github.com/buserror/simavr /tmp/simavr
+          git -C /tmp/simavr checkout -q "$SIMAVR_COMMIT"
+          make -C /tmp/simavr/simavr RELEASE=1 libsimavr
+
+      - name: Test firmware in simulator
+        run: make simtest SIMAVR=/tmp/simavr
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ps2amiga-untested-on-hardware
+          path: build/ps2amiga.hex
+          if-no-files-found: error
