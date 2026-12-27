@@ -8,18 +8,57 @@ Replacement firmware for **U206**, the ATmega88 on the A4000TX (an ATX-format Am
 > connections and pull-ups have not been measured on a board. See
 > [PLAN.md](PLAN.md) before flashing.
 
-## Why
+## Problems fixed from the original firmware
 
-In the simulator, the original firmware can lock up after Caps Lock is pressed: it
-misses a clock pulse from the keyboard and never gets back in step. Whether it happens
-depends on the keyboard's clock speed. This firmware also:
+"Tested" means in the simulator only. Nothing has run on a real board yet.
 
-- checks parity and asks the keyboard to resend damaged bytes
-- recovers from partial bytes and from replugging the keyboard
-- ignores auto-repeat, so holding Caps Lock does not toggle it
-- follows the Amiga keyboard protocol: power-up codes, acknowledge, lost-sync recovery
-- never drives a line high, only low or released
-- stays silent until it hears a PS/2 keyboard
+### Likely causes of the reported faults
+
+| Original problem | What you would see | This firmware | Tested |
+|---|---|---|---|
+| Can miss the keyboard's last clock pulse after an LED command | Keyboard locks up after Caps Lock until power-off | Handled in the clock interrupt, so it is not missed | Yes, 10-16.7 kHz keyboards |
+| Never gets back in step after a partial byte | Every later key is wrong or missing | Starts afresh after a 2 ms gap | Yes |
+| Holding Caps Lock counts as repeated presses | Caps Lock flips on and off | Counts as one press | Yes |
+| Can mistake key data for the reply to an LED command | Stuck or lost keys | Replies and keys are kept apart | Yes |
+
+### PS/2 side
+
+- **Damaged bytes:** parity errors were ignored. Now the keyboard is asked to resend.
+  *Tested.*
+- **Fast typing or a slow Amiga:** the buffer could overflow. Now the keyboard is
+  paused, and if the Amiga stops listening, the final key states are sent afterwards so
+  no key sticks. *Tested.*
+- **Replugging the keyboard:** held keys are released and the LEDs are set again.
+  *Key release tested.*
+
+### Amiga side
+
+- **Lost keys:** a key was dropped if the Amiga did not acknowledge it. Now the
+  firmware gets back in sync and resends it. *Tested.*
+- **Short acknowledges:** these were checked for only about every 90 us (estimated) and
+  could be missed. Now a 2 us pulse is caught. *Tested.*
+- **Power-up codes:** never sent before. Now sent, including any keys held at the time.
+  *Tested.*
+- **Reset:** held for at least 500 ms, as the Amiga manual requires, instead of about
+  100 ms. *Tested.*
+- **Line driving:** lines were driven high and could fight the Amiga over KDAT. Now they
+  are only pulled low or released. *Tested, but relies on the board's pull-ups, which
+  have not been measured.*
+
+### Other changes
+
+- A watchdog restarts the chip if the firmware hangs. *Not tested.*
+- Added keys: the ISO key next to left Shift, F11, Scroll Lock as keypad `)`, and Menu
+  as right Amiga.
+- Pause no longer types a stray keypad `(`.
+- The firmware stays silent until it hears a PS/2 keyboard. *Tested.*
+
+### Not proven yet
+
+- **Keyboard compatibility:** the clock problem may explain why some keyboards
+  misbehaved, but the reported models, such as the Cherry RS 6000 M, are untested.
+- **Real-world lockups:** the simulated lockup fits the reported "5-8 presses", but has
+  not been confirmed on a board.
 
 ## Wiring
 
